@@ -1,0 +1,42 @@
+name: Soccer App CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install backend dependencies
+        working-directory: ./server
+        run: npm install
+
+      - name: Check backend files
+        working-directory: ./server
+        run: node --check server.js
+
+      - name: Install frontend dependencies
+        working-directory: ./client
+        run: npm install
+
+      - name: Build frontend
+        working-directory: ./client
+        run: npm run build
+
+      - name: Build backend Docker image
+        run: docker build -t soccer-backend ./server
+
+      - name: Build frontend Docker image
+        run: docker build -t soccer-frontend ./client
