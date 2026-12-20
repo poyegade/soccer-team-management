@@ -3,6 +3,7 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const playerRoutes = require("./routes/playerRoutes");
 require("dotenv").config();
+const scheduleRoutes = require("./routes/scheduleRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -10,7 +11,7 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 app.use("/api/players", playerRoutes);
-
+app.use("/api/schedule", scheduleRoutes);
 // Test route
 app.get("/", (req, res) => {
   res.send("Soccer Team Management API is running!");
