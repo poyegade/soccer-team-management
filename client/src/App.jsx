@@ -7,6 +7,8 @@ function App() {
   const [serverStatus, setServerStatus] = useState("Checking...");
   const [players, setPlayers] = useState([]);
   const [events, setEvents] = useState([]);
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -60,6 +62,20 @@ function App() {
     }
   }, [activePage]);
 
+  // Load players and events for attendance
+  useEffect(() => {
+    if (activePage === "Attendance") {
+      loadAttendanceData();
+    }
+  }, [activePage]);
+
+  // Load attendance records for selected event
+  useEffect(() => {
+    if (activePage === "Attendance" && selectedScheduleId) {
+      loadAttendance();
+    }
+  }, [activePage, selectedScheduleId]);
+
   async function loadPlayers() {
     try {
       setLoading(true);
@@ -92,6 +108,64 @@ function App() {
       setMessage("Unable to load schedule. Check your backend.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  // Load players and scheduled events for attendance
+  async function loadAttendanceData() {
+    try {
+      setLoading(true);
+      setMessage("");
+
+      const [playersResponse, eventsResponse] = await Promise.all([
+        fetch("http://localhost:5000/api/players"),
+        fetch("http://localhost:5000/api/schedule")
+      ]);
+
+      if (!playersResponse.ok || !eventsResponse.ok) {
+        throw new Error("Could not load attendance data");
+      }
+
+      const playersData = await playersResponse.json();
+      const eventsData = await eventsResponse.json();
+
+      setPlayers(playersData);
+      setEvents(eventsData);
+
+      if (eventsData.length > 0) {
+        setSelectedScheduleId((currentId) => {
+          if (eventsData.some((event) => event._id === currentId)) {
+            return currentId;
+          }
+
+          return eventsData[0]._id;
+        });
+      } else {
+        setSelectedScheduleId("");
+        setAttendanceRecords([]);
+      }
+    } catch (error) {
+      setMessage("Unable to load attendance data.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Load attendance records for one event
+  async function loadAttendance() {
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/attendance?scheduleId=${selectedScheduleId}`
+      );
+
+      if (!response.ok) {
+        throw new Error("Could not load attendance");
+      }
+
+      const data = await response.json();
+      setAttendanceRecords(data);
+    } catch (error) {
+      setMessage("Unable to load attendance records.");
     }
   }
 
@@ -190,6 +264,77 @@ function App() {
     }
   }
 
+  // Save a player's attendance
+  async function handleAttendanceChange(playerId, status) {
+    setMessage("");
+
+    try {
+      const response = await fetch("http://localhost:5000/api/attendance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          player: playerId,
+          schedule: selectedScheduleId,
+          status: status
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not save attendance");
+      }
+
+      setAttendanceRecords((currentRecords) => {
+        const updatedRecords = currentRecords.filter((record) => {
+          const existingPlayerId =
+            record.player?._id || record.player;
+
+          return existingPlayerId !== playerId;
+        });
+
+        return [
+          ...updatedRecords,
+          {
+            ...data,
+            player: playerId,
+            schedule: selectedScheduleId,
+            status: status
+          }
+        ];
+      });
+
+      setMessage("Attendance saved successfully!");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  // Find a player's attendance status
+  function getAttendanceStatus(playerId) {
+    const record = attendanceRecords.find((item) => {
+      const recordPlayerId = item.player?._id || item.player;
+      return recordPlayerId === playerId;
+    });
+
+    return record ? record.status : "";
+  }
+
+  // Calculate attendance totals
+  const presentCount = attendanceRecords.filter(
+    (record) => record.status === "Present"
+  ).length;
+
+  const absentCount = attendanceRecords.filter(
+    (record) => record.status === "Absent"
+  ).length;
+
+  const lateCount = attendanceRecords.filter(
+    (record) => record.status === "Late"
+  ).length;
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -200,7 +345,10 @@ function App() {
             <button
               key={item}
               className={activePage === item ? "active" : ""}
-              onClick={() => setActivePage(item)}
+              onClick={() => {
+                setActivePage(item);
+                setMessage("");
+              }}
             >
               {item}
             </button>
@@ -447,9 +595,99 @@ function App() {
         )}
 
         {activePage === "Attendance" && (
-          <section className="welcome-card">
-            <h2>Attendance Tracking</h2>
-            <p>Track player attendance here.</p>
+          <section>
+            <div className="welcome-card">
+              <h2>Team Attendance</h2>
+              <p>Select a training session or match to record attendance.</p>
+
+              {events.length > 0 ? (
+                <select
+                  value={selectedScheduleId}
+                  onChange={(event) => {
+                    setSelectedScheduleId(event.target.value);
+                    setMessage("");
+                  }}
+                >
+                  {events.map((event) => (
+                    <option key={event._id} value={event._id}>
+                      {event.title} - {new Date(event.date).toLocaleDateString()}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p>Create a schedule event before recording attendance.</p>
+              )}
+            </div>
+
+            {events.length > 0 && (
+              <>
+                <div className="stats">
+                  <div className="stat-card">
+                    <h3>Present</h3>
+                    <p>{presentCount}</p>
+                  </div>
+
+                  <div className="stat-card">
+                    <h3>Absent</h3>
+                    <p>{absentCount}</p>
+                  </div>
+
+                  <div className="stat-card">
+                    <h3>Late</h3>
+                    <p>{lateCount}</p>
+                  </div>
+                </div>
+
+                <div className="player-section">
+                  <h2>Player Attendance ({players.length})</h2>
+
+                  {loading && <p>Loading attendance...</p>}
+
+                  {!loading && players.length === 0 && (
+                    <div className="welcome-card">
+                      <p>No players found. Add players first.</p>
+                    </div>
+                  )}
+
+                  <div className="player-grid">
+                    {players.map((player) => (
+                      <div className="welcome-card player-card" key={player._id}>
+                        <h2>
+                          #{player.jerseyNumber} {player.firstName} {player.lastName}
+                        </h2>
+
+                        <p>Position: {player.position}</p>
+
+                        <label>
+                          Attendance Status
+                        </label>
+
+                        <select
+                          value={getAttendanceStatus(player._id)}
+                          onChange={(event) =>
+                            handleAttendanceChange(
+                              player._id,
+                              event.target.value
+                            )
+                          }
+                        >
+                          <option value="">Select Status</option>
+                          <option value="Present">Present</option>
+                          <option value="Absent">Absent</option>
+                          <option value="Late">Late</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {message && (
+              <div className="welcome-card">
+                <p>{message}</p>
+              </div>
+            )}
           </section>
         )}
       </main>
