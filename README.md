@@ -115,3 +115,27 @@ GitHub: [poyegade](https://github.com/poyegade)
 ## AI Assistance
 
 AI tools were used as development support for troubleshooting, understanding technologies, debugging errors, and improving project documentation. All implementation and testing decisions were reviewed during development.
+
+## Live Deployment
+
+The Soccer Team Management System is successfully deployed on Render using separate frontend and backend services.
+
+- **Live Application:** https://soccer-team-management-1.onrender.com
+- **Backend API:** https://soccer-team-management-c1f2.onrender.com
+- **API Status:** https://soccer-team-management-c1f2.onrender.com/api/status
+
+### Deployment Status
+
+- React frontend deployed successfully.
+- Node.js and Express backend deployed successfully.
+- MongoDB Atlas connected successfully.
+- Player Management tested online.
+- Schedule Management tested online.
+- Attendance Tracking tested online.
+- Database persistence verified.
+
+### Cloud Deployment Limitation
+
+Due to Google Cloud account permission restrictions, Render was used as an alternative hosting platform. The application is publicly accessible and its core features have been manually tested.
+
+GitHub Actions automates code checks and Docker image builds, while Render hosts the live application.
